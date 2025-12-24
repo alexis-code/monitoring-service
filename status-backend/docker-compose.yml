@@ -1,0 +1,70 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: status_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-statusdb}
+      POSTGRES_USER: ${POSTGRES_USER:-statususer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-statuspass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: status_redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  backend:
+    build: .
+    container_name: status_backend
+    env_file:
+      - .env
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "
+      python manage.py migrate &&
+      python manage.py runserver 0.0.0.0:8000
+      "
+    restart: unless-stopped
+
+  celery_worker:
+    build: .
+    container_name: status_celery_worker
+    env_file:
+      - .env
+    depends_on:
+      - backend
+      - redis
+      - db
+    volumes:
+      - .:/app
+    command: celery -A config worker -l INFO
+    restart: unless-stopped
+
+  celery_beat:
+    build: .
+    container_name: status_celery_beat
+    env_file:
+      - .env
+    depends_on:
+      - backend
+      - redis
+      - db
+    volumes:
+      - .:/app
+    command: celery -A config beat -l INFO
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
