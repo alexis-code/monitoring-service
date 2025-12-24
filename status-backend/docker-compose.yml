@@ -49,7 +49,7 @@ services:
       - db
     volumes:
       - .:/app
-    command: celery -A config worker -l INFO
+    command: celery -A config.celery:app worker -l INFO
     restart: unless-stopped
 
   celery_beat:
@@ -63,8 +63,6 @@ services:
       - db
     volumes:
       - .:/app
-    command: celery -A config beat -l INFO
-    restart: unless-stopped
-
+    command: celery -A config.celery:app beat -l INFO --scheduler django_celery_beat.schedulers:DatabaseScheduler
 volumes:
   postgres_data:
